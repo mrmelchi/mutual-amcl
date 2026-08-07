@@ -1,0 +1,17 @@
+# Artefactos de sesión de Claude Code (no son parte del proyecto)
+claude --resume 0972fcee-f8db-4079-.txt
+claude --resume *.txt
+
+# Cache de Python
+__pycache__/
+*.pyc
+
+# Datos financieros reales de Mutual AMCL y reportes generados a partir de ellos.
+# El repo debe contener solo el motor (generate_report.py, mapping_config.json, docs);
+# cada usuario genera sus propios reportes localmente a partir de su propio balance mensual.
+*.xlsx
+dashboard.html
+mapping_editor.html
+utilidades_data.json
+historical_ratios.csv
+mappings.json
