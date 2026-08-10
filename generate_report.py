@@ -171,7 +171,7 @@ def run_profitability_calculations(excel_path, dias_mes=30, compute_quarterly=Tr
             code = sheet.cell(row=r, column=1).value
             desc = sheet.cell(row=r, column=2).value
             if code and desc:
-                account_descriptions[str(code).strip()] = str(desc).strip()
+                account_descriptions[str(code).strip()] = str(desc).strip().upper()
 
     # 4. Load Saldos Promedios
     sprom = {}
@@ -948,44 +948,34 @@ def run_profitability_calculations(excel_path, dias_mes=30, compute_quarterly=Tr
 
 def compute_quarterly_variation(current_report_data, excel_path):
     """
-    Análisis de variación horizontal trimestral: compara el cierre del trimestre (mes
-    procesado) contra el cierre del mes anterior al inicio del trimestre, tomado del propio
-    archivo del primer mes del trimestre (ej. para Junio/Q2, usa el "mes anterior" = Marzo
-    que ya viene guardado dentro de "abril <año>.xlsx"). No requiere un archivo aparte por
-    trimestre: reutiliza los .xlsx mensuales que ya existen en la carpeta.
+    Análisis de variación horizontal trimestral MÓVIL: compara el mes procesado contra el
+    balance de exactamente 3 meses antes (ej. Mayo vs. Febrero, Octubre vs. Julio), sin atarse
+    a los trimestres calendario fijos (Q1 Ene-Mar, Q2 Abr-Jun, ...) — funciona igual para
+    cualquier mes del año. Reutiliza el .xlsx del mes de referencia ya existente en la carpeta
+    (su propio saldo/movimiento de ese mes); no requiere un archivo aparte por trimestre.
     """
     report_date = current_report_data.get("report_date", "")
     if not report_date or len(report_date) < 7:
         return {"available": False, "reason": "No se pudo determinar el mes del informe actual."}
 
     year, month_num = int(report_date[:4]), int(report_date[5:7])
-    q_start_month = ((month_num - 1) // 3) * 3 + 1
-    quarter_num = (q_start_month - 1) // 3 + 1
-    ref_month = q_start_month - 1
+    ref_month = month_num - 3
     ref_year = year
-    if ref_month == 0:
-        ref_month = 12
-        ref_year = year - 1
+    if ref_month <= 0:
+        ref_month += 12
+        ref_year -= 1
 
     base_dir = os.path.dirname(os.path.abspath(excel_path))
-    current_basename = os.path.splitext(os.path.basename(excel_path))[0].strip().lower()
-    q_start_filename = f"{MONTH_NAMES_ES[q_start_month].lower()} {year}"
-
-    if current_basename == q_start_filename:
-        # El propio archivo procesado ya es el primer mes del trimestre: su "mes anterior"
-        # es exactamente la referencia de inicio de trimestre que necesitamos.
-        start_patrimonial = {r["concept"]: r.get("prev_val") for r in current_report_data["estado_patrimonial"]}
-        start_resultados = {r["concept"]: r.get("prev_val") for r in current_report_data["estado_resultados"]}
-    else:
-        q_start_path = os.path.join(base_dir, f"{q_start_filename}.xlsx")
-        if not os.path.exists(q_start_path):
-            return {
-                "available": False,
-                "reason": f"No se encontró '{q_start_filename}.xlsx' en la carpeta — hace falta para tomar el saldo de {MONTH_NAMES_ES[ref_month]} {ref_year} como inicio del trimestre Q{quarter_num} {year}."
-            }
-        start_data, *_ = run_profitability_calculations(q_start_path, dias_mes=30, compute_quarterly=False)
-        start_patrimonial = {r["concept"]: r.get("prev_val") for r in start_data["estado_patrimonial"]}
-        start_resultados = {r["concept"]: r.get("prev_val") for r in start_data["estado_resultados"]}
+    ref_filename = f"{MONTH_NAMES_ES[ref_month].lower()} {ref_year}"
+    ref_path = os.path.join(base_dir, f"{ref_filename}.xlsx")
+    if not os.path.exists(ref_path):
+        return {
+            "available": False,
+            "reason": f"No se encontró '{ref_filename}.xlsx' en la carpeta — hace falta para comparar contra el balance de 3 meses antes ({MONTH_NAMES_ES[ref_month]} {ref_year})."
+        }
+    start_data, *_ = run_profitability_calculations(ref_path, dias_mes=30, compute_quarterly=False)
+    start_patrimonial = {r["concept"]: r.get("curr_val") for r in start_data["estado_patrimonial"]}
+    start_resultados = {r["concept"]: r.get("curr_val") for r in start_data["estado_resultados"]}
 
     def build_rows(current_rows, start_map):
         rows = []
@@ -1010,11 +1000,13 @@ def compute_quarterly_variation(current_report_data, excel_path):
             })
         return rows
 
+    start_label = f"Fin de {MONTH_NAMES_ES[ref_month]} {ref_year}"
+    end_label = current_report_data.get("report_month", "")
     return {
         "available": True,
-        "quarter_label": f"Q{quarter_num} {year}",
-        "start_label": f"Fin de {MONTH_NAMES_ES[ref_month]} {ref_year}",
-        "end_label": current_report_data.get("report_month", ""),
+        "quarter_label": f"{MONTH_NAMES_ES[ref_month]} {ref_year} → {end_label}",
+        "start_label": start_label,
+        "end_label": end_label,
         "patrimonial": build_rows(current_report_data["estado_patrimonial"], start_patrimonial),
         "resultados": build_rows(current_report_data["estado_resultados"], start_resultados)
     }

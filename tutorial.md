@@ -14,7 +14,7 @@ El script principal (`generate_report.py`) realiza las siguientes tareas de mane
 3. **Auditoría de Integridad Contable (`IntegrityGuard`):** Analiza el plan de cuentas activo en el mes y comprueba que el 100% de las cuentas con saldo tengan un rubro asignado. Si detecta alguna cuenta activa huérfana, detiene la ejecución inmediatamente para evitar descuadres silenciosos.
 4. **Cálculo de Ratios de Intermediación:** Calcula las tasas anualizadas (TNA %) de rendimiento (colocaciones) y costo de fondeo (orígenes) utilizando la metodología financiera establecida.
 5. **Generación de Reportes Comparativos:** Compila las columnas comparativas del Estado Patrimonial (saldos de fin de mes) y el Estado de Resultados (movimiento del mes) comparando el mes actual contra el mes anterior; el resultado acumulado del ejercicio (YTD) se toma aparte de la fila `RESULTADOS ACUMULADOS <año>` y se muestra en el Resumen de Rentabilidad.
-6. **Análisis de Variación Horizontal Trimestral:** Compara el cierre del trimestre del mes procesado contra el cierre del mes anterior al inicio de ese trimestre (ej. Junio vs. Marzo para el Q2), con variación absoluta y % por cada línea del Estado Patrimonial y del Estado de Resultados. Reutiliza el propio `.xlsx` del primer mes del trimestre (ver sección 5 más abajo) — no requiere un archivo aparte.
+6. **Análisis de Variación Horizontal Trimestral (móvil):** Compara el mes procesado contra el balance de exactamente 3 meses antes (ej. Junio vs. Marzo, Septiembre vs. Junio), con variación absoluta y % por cada línea del Estado Patrimonial y del Estado de Resultados. Requiere que el `.xlsx` del mes de referencia exista en la carpeta (ver sección 5 más abajo).
 7. **Ratios de Liquidez y Solvencia:** Calcula Liquidez Corriente, Solvencia, Endeudamiento, Autonomía Financiera e Inmovilización del Activo a partir de los totales del Estado Patrimonial (sin cuentas adicionales).
 8. **Flujo de Caja Libre:** Calcula el flujo de caja por método indirecto (mes anterior vs. mes actual) en dos aperturas — Operativa e Inversión/Financiación (ver sección 7 más abajo).
 9. **Actualización del Dashboard:** Escribe un archivo `utilidades_data.json` y lo embebe directamente dentro del archivo `dashboard.html` para actualizar los datos.
@@ -140,18 +140,16 @@ Si una cuenta contable deja de usarse o se elimina en los libros diarios contabl
 
 ## 5. Análisis de Variación Horizontal Trimestral
 
-Pestaña **Variación Trimestral** del dashboard (y hoja homónima en `Informe_<mes>.xlsx`): compara, línea por línea del Estado Patrimonial y del Estado de Resultados, el cierre del trimestre del mes procesado contra el cierre del mes anterior al inicio de ese trimestre — con variación absoluta ($) y porcentual (%), coloreada en verde/rojo según el signo.
+Pestaña **Variación Trimestral** del dashboard (y hoja homónima en `Informe_<mes>.xlsx`): compara, línea por línea del Estado Patrimonial y del Estado de Resultados, el mes procesado contra el balance de **exactamente 3 meses antes** — con variación absoluta ($) y porcentual (%), coloreada en verde/rojo según el signo.
 
 ### Cómo arma la comparación
-El trimestre calendario se determina a partir del mes procesado (Q1: Enero-Marzo, Q2: Abril-Junio, Q3: Julio-Septiembre, Q4: Octubre-Diciembre). El punto de partida es el mes **anterior** al inicio de ese trimestre — por ejemplo, para `junio 2026.xlsx` (Q2), la referencia es **Marzo 2026**.
+Es un **trimestre móvil**, no un trimestre calendario fijo: para cualquier mes procesado, la referencia es siempre el mismo mes 3 atrás (Junio → Marzo, Julio → Abril, Septiembre → Junio, Diciembre → Septiembre, Marzo → Diciembre del año anterior, etc.). Funciona igual para los 12 meses del año, sin distinguir trimestres Q1-Q4.
 
-**No hace falta un archivo aparte para esa referencia.** El sistema va a buscar el `.xlsx` del **primer mes del trimestre** (para Q2, `abril 2026.xlsx`) y usa la columna "mes anterior" que ya trae guardada adentro (Marzo). Por eso es importante conservar en la carpeta los `.xlsx` de los meses ya procesados, con el nombre `<mes> <año>.xlsx` tal cual se pide en el Paso 1 — si ese archivo no está, la pestaña muestra un aviso indicando cuál falta, en vez de romper el resto del reporte.
-
-*Caso especial:* si el mes que se está procesando es justo el primer mes del trimestre (ej. `abril 2026.xlsx`), no hace falta buscar ningún archivo aparte — el propio archivo ya trae Marzo en su columna "mes anterior".
+**Requiere que exista el `.xlsx` del mes de referencia en la carpeta**, con el nombre `<mes> <año>.xlsx` (ej. para procesar `junio 2026.xlsx`, hace falta `marzo 2026.xlsx`). A diferencia de la comparación normal mes-a-mes (que usa la columna "mes anterior" ya guardada dentro del archivo del mes siguiente), acá se necesita el archivo del mes de referencia en sí, porque son 3 meses de distancia y no 1. Si no está en la carpeta, la pestaña muestra un aviso indicando cuál falta, en vez de romper el resto del reporte — por eso conviene conservar en la carpeta los `.xlsx` de todos los meses ya procesados, no solo los últimos.
 
 ### Qué significa cada estado en esta pestaña
-* **Estado Patrimonial:** son saldos de fin de mes (foto), así que comparar fin de Marzo contra fin de Junio es una variación trimestral genuina.
-* **Estado de Resultados:** son movimientos de un solo mes (no acumulados), así que esta pestaña compara **el mes de Marzo contra el mes de Junio**, **no la suma del trimestre** (Abril+Mayo+Junio). El dashboard y el Excel lo aclaran en el subtítulo de la tabla para no confundirlo con un acumulado trimestral real.
+* **Estado Patrimonial:** son saldos de fin de mes (foto), así que comparar el saldo de 3 meses atrás contra el del mes actual es una variación válida.
+* **Estado de Resultados:** son movimientos de un solo mes (no acumulados), así que esta pestaña compara **el movimiento del mes de referencia contra el del mes actual**, **no la suma de los 3 meses intermedios**. El dashboard y el Excel lo aclaran en el subtítulo de la tabla para no confundirlo con un acumulado trimestral real.
 
 ---
 
